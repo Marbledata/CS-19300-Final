@@ -4,13 +4,13 @@
 
 - **Java** is the primary programming language.
 - The project will use **Java 21** or the version required by the course.
-- **JavaFX CSS** will style the desktop interface.
+- **Java Swing** will provide the desktop interface.
 
 ## Libraries and Tools
 
-- **JavaFX:** Desktop user interface
+- **Java Swing:** Desktop user interface
 - **Jackson:** Read and write JSON data
-- **Java `HttpClient`:** Communicate with the AI API over HTTPS
+- **Java `HttpClient`:** Call the Gemini API over HTTPS
 - **JUnit 5:** Unit and integration testing
 - **Mockito:** Mock the AI service during tests
 - **Maven:** Build and dependency management
@@ -22,7 +22,7 @@ The MVP will use local JSON files rather than a full database. The files will st
 
 ## External Data Source
 
-The application will access an external language-model API through HTTPS. Java `HttpClient` will send a limited project summary, and Jackson will process the JSON response. The API will generate summaries and recommendations; regular Java code will calculate factual risks such as overdue or blocked tasks.
+The application will use Java `HttpClient` to send team-member profiles and assignment text to Google's `gemini-3.1-flash-lite` model over HTTPS. Jackson will encode the request and process the response. The API key is read from the `GEMINI_API_KEY` environment variable.
 
 The API key will be stored in an environment variable and will not be committed to GitHub. If the API is unavailable, the rule-based features will remain usable and the application will report the connection problem.
 

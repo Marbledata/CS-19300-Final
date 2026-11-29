@@ -1,16 +1,21 @@
 package coordinator.ui;
 
+import coordinator.api.TaskPlannerClient;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 
 /**
  * Provides a GUI for splitting an assignment across team members.
@@ -20,6 +25,8 @@ public class GroupTaskSplitter extends JFrame {
     private final JTextArea memberProfilesArea = new JTextArea();
     private final JTextArea assignmentArea = new JTextArea();
     private final JTextArea resultsArea = new JTextArea();
+    private final JPasswordField apiKeyField = new JPasswordField();
+    private final JButton splitButton = new JButton("Split task");
 
     public GroupTaskSplitter() {
         super("Group Task Splitter");
@@ -34,6 +41,7 @@ public class GroupTaskSplitter extends JFrame {
         resultsArea.setEditable(false);
         resultsArea.setLineWrap(true);
         resultsArea.setWrapStyleWord(true);
+        apiKeyField.setToolTipText("Masked and kept in this app's memory only; it is not saved to disk.");
 
         // Put the assignment and team member profiles side by side.
         JPanel inputPanel = new JPanel(new GridLayout(1, 2, 12, 0));
@@ -41,7 +49,14 @@ public class GroupTaskSplitter extends JFrame {
                 "Team members (one per line: name - one-sentence strengths)", memberProfilesArea));
         inputPanel.add(createLabeledArea("Assignment", assignmentArea));
 
-        JButton splitButton = new JButton("Split task");
+        JPanel apiKeyPanel = new JPanel(new BorderLayout(0, 6));
+        apiKeyPanel.add(new JLabel("Gemini API key (optional if GEMINI_API_KEY is set)"), BorderLayout.NORTH);
+        apiKeyPanel.add(apiKeyField, BorderLayout.CENTER);
+
+        JPanel inputSection = new JPanel(new BorderLayout(0, 12));
+        inputSection.add(apiKeyPanel, BorderLayout.NORTH);
+        inputSection.add(inputPanel, BorderLayout.CENTER);
+
         splitButton.addActionListener(event -> splitAssignment());
 
         JPanel resultPanel = createLabeledArea("Results", resultsArea);
@@ -51,7 +66,7 @@ public class GroupTaskSplitter extends JFrame {
 
         JPanel content = new JPanel(new BorderLayout(0, 12));
         content.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        content.add(inputPanel, BorderLayout.NORTH);
+        content.add(inputSection, BorderLayout.NORTH);
         content.add(resultSection, BorderLayout.CENTER);
         setContentPane(content);
     }
@@ -64,48 +79,54 @@ public class GroupTaskSplitter extends JFrame {
         return panel;
     }
 
-    /** Divides the assignment text into nearly equal consecutive portions. */
+    /** Sends the entered profiles and assignment to Gemini without blocking the UI. */
     private void splitAssignment() {
-        List<String> names = memberProfilesArea.getText().lines()
-                .map(String::trim)
-                .filter(line -> !line.isEmpty())
-                .map(this::extractName)
-                .filter(name -> !name.isEmpty())
-                .toList();
+        String memberProfiles = memberProfilesArea.getText().trim();
         String assignment = assignmentArea.getText();
+        char[] keyCharacters = apiKeyField.getPassword();
+        String enteredApiKey = new String(keyCharacters).trim();
+        Arrays.fill(keyCharacters, '\0');
 
-        if (names.isEmpty() || assignment.isBlank()) {
+        if (memberProfiles.isBlank() || assignment.isBlank()) {
             resultsArea.setText("Enter at least one team member and an assignment.");
             return;
         }
-
-        // Count Unicode code points so a split cannot cut an emoji or other surrogate pair in half.
-        int characterCount = assignment.codePointCount(0, assignment.length());
-        int charactersPerPerson = characterCount / names.size();
-        int extraCharacters = characterCount % names.size();
-        int start = 0;
-        StringBuilder results = new StringBuilder();
-
-        for (int i = 0; i < names.size(); i++) {
-            // Give any leftover characters to the first few people.
-            int portionSize = charactersPerPerson + (i < extraCharacters ? 1 : 0);
-            int end = assignment.offsetByCodePoints(start, portionSize);
-
-            if (i > 0) {
-                results.append("\n\n");
-            }
-            results.append(names.get(i)).append(":\n")
-                    .append(assignment, start, end);
-            start = end;
+        if (enteredApiKey.isEmpty() && (System.getenv("GEMINI_API_KEY") == null
+                || System.getenv("GEMINI_API_KEY").isBlank())) {
+            resultsArea.setText("Enter a Gemini API key above or set the GEMINI_API_KEY environment variable.");
+            return;
         }
 
-        resultsArea.setText(results.toString());
-    }
+        splitButton.setEnabled(false);
+        resultsArea.setText("Contacting Gemini...");
 
-    /** Uses the part before " - " as the person's name; a line without it is treated as a name. */
-    private String extractName(String profile) {
-        int separator = profile.indexOf(" - ");
-        return separator < 0 ? profile : profile.substring(0, separator).trim();
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                TaskPlannerClient client = enteredApiKey.isEmpty()
+                        ? new TaskPlannerClient()
+                        : new TaskPlannerClient(enteredApiKey);
+                return client.splitAssignment(memberProfiles, assignment);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    resultsArea.setText(get());
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    resultsArea.setText("The Gemini request was interrupted.");
+                } catch (ExecutionException exception) {
+                    Throwable cause = exception.getCause();
+                    String message = cause == null || cause.getMessage() == null
+                            ? "Unknown error."
+                            : cause.getMessage();
+                    resultsArea.setText("Gemini request failed: " + message);
+                } finally {
+                    splitButton.setEnabled(true);
+                }
+            }
+        }.execute();
     }
 
     public static void main(String[] args) {

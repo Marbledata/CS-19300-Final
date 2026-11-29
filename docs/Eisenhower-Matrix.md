@@ -22,7 +22,7 @@
 
 ## Delegate — Urgent but Not Important (Use a Library)
 
-- Use JavaFX for interface components
+- Use Java Swing for interface components
 - Use Jackson for JSON processing
 - Use Java `HttpClient` for AI API requests
 - Use JUnit and Mockito for automated testing

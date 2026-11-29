@@ -11,14 +11,8 @@ The goal is to help student teams manage assignments, deadlines, blockers, and w
 Version 1.0 will allow users to:
 
 - Create projects and add team members
-- Create, assign, update, and delete tasks
-- Record deadlines, priorities, effort estimates, statuses, and dependencies
-- Submit structured progress updates and blockers
-- View project progress, overdue tasks, blockers, and team workloads
-- Detect risks such as overdue, blocked, unassigned, or unevenly distributed work
-- Generate AI project summaries and recommended next actions
-- Approve or reject AI recommendations before changing project data
-- Save project information locally in JSON files
+- split the work between members based on their strengths
+
 
 ## Future Plans
 
@@ -35,16 +29,46 @@ Possible Version 2.0 features include:
 ## Tech Stack
 
 - **Language:** Java 21, or the Java version required by the course
-- **User interface:** JavaFX and JavaFX CSS
+- **User interface:** Java Swing
 - **Build and dependency management:** Maven
 - **Data storage:** Local JSON files
 - **JSON processing:** Jackson
 - **External requests:** Java `HttpClient`
-- **AI service:** External language-model API accessed through HTTPS
+- **AI service:** Google's Gemini API (`gemini-3.1-flash-lite`) over HTTPS
 - **Testing:** JUnit 5 and Mockito
 - **Version control:** Git and GitHub
 
 See [docs/Tech-Stack.md](docs/Tech-Stack.md) for more detail.
+
+## Run the application
+
+Requirements: Java 21 and Maven.
+
+1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
+2. Either paste the key into the masked **Gemini API key** field in the app, or set `GEMINI_API_KEY` in the terminal where you will run it.
+3. From the repository root, run `mvn compile exec:java`.
+
+PowerShell:
+
+```powershell
+$env:GEMINI_API_KEY = "your-api-key"
+mvn compile exec:java
+```
+
+macOS/Linux:
+
+```sh
+export GEMINI_API_KEY="your-api-key"
+mvn compile exec:java
+```
+
+The app sends the entered team-member profiles and assignment to Google's
+`gemini-3.1-flash-lite` model when **Split task** is clicked. Use only
+information you are comfortable sending to the Gemini API. Never commit your
+API key; the repository's `.gitignore` already excludes local `.env` files.
+The in-app password field masks the key and keeps it in memory only; it is not
+saved to disk. Setting `GEMINI_API_KEY` lets you avoid re-entering the key each
+time the app starts.
 
 ## Project Structure
 
@@ -69,7 +93,7 @@ ai-project-coordinator/
 
 - `docs/` contains planning and design documents.
 - `src/main/java/` will contain application code.
-- `src/main/resources/` will contain JavaFX layouts, CSS, and configuration templates.
+- `src/main/resources/` will contain application resources and configuration templates.
 - `src/test/java/` will contain automated tests.
 - `data/sample/` will contain non-sensitive demonstration data.
 - Local user data and API keys will not be committed.
@@ -94,4 +118,4 @@ ai-project-coordinator/
 
 ## Security
 
-The AI API key will be read from an environment variable and will never be stored in the repository. Only project information required for a requested AI analysis will be sent to the external service.
+The AI API key can be entered in the app or provided through `GEMINI_API_KEY`; it must never be stored in the repository. Only project information required for a requested AI analysis will be sent to the external service.
