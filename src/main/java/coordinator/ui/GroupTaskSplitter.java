@@ -2,6 +2,7 @@ package coordinator.ui;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -12,10 +13,10 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 /**
- * Provides a GUI for entering an assignment and each team member's strengths.
+ * Provides a GUI for splitting an assignment across team members.
  */
 public class GroupTaskSplitter extends JFrame {
-    // The results area is reserved for output from a future AI integration.
+    // Team profiles use one line each: a name, followed by a hyphen and a strengths summary.
     private final JTextArea memberProfilesArea = new JTextArea();
     private final JTextArea assignmentArea = new JTextArea();
     private final JTextArea resultsArea = new JTextArea();
@@ -41,10 +42,8 @@ public class GroupTaskSplitter extends JFrame {
         inputPanel.add(createLabeledArea("Assignment", assignmentArea));
 
         JButton splitButton = new JButton("Split task");
-        splitButton.setEnabled(false);
-        splitButton.setToolTipText("AI task splitting will be available when AI integration is added.");
+        splitButton.addActionListener(event -> splitAssignment());
 
-        // Keep the output area in the GUI for a future AI-generated response.
         JPanel resultPanel = createLabeledArea("Results", resultsArea);
         JPanel resultSection = new JPanel(new BorderLayout(0, 12));
         resultSection.add(resultPanel, BorderLayout.CENTER);
@@ -63,6 +62,50 @@ public class GroupTaskSplitter extends JFrame {
         panel.add(new JLabel(label), BorderLayout.NORTH);
         panel.add(new JScrollPane(textArea), BorderLayout.CENTER);
         return panel;
+    }
+
+    /** Divides the assignment text into nearly equal consecutive portions. */
+    private void splitAssignment() {
+        List<String> names = memberProfilesArea.getText().lines()
+                .map(String::trim)
+                .filter(line -> !line.isEmpty())
+                .map(this::extractName)
+                .filter(name -> !name.isEmpty())
+                .toList();
+        String assignment = assignmentArea.getText();
+
+        if (names.isEmpty() || assignment.isBlank()) {
+            resultsArea.setText("Enter at least one team member and an assignment.");
+            return;
+        }
+
+        // Count Unicode code points so a split cannot cut an emoji or other surrogate pair in half.
+        int characterCount = assignment.codePointCount(0, assignment.length());
+        int charactersPerPerson = characterCount / names.size();
+        int extraCharacters = characterCount % names.size();
+        int start = 0;
+        StringBuilder results = new StringBuilder();
+
+        for (int i = 0; i < names.size(); i++) {
+            // Give any leftover characters to the first few people.
+            int portionSize = charactersPerPerson + (i < extraCharacters ? 1 : 0);
+            int end = assignment.offsetByCodePoints(start, portionSize);
+
+            if (i > 0) {
+                results.append("\n\n");
+            }
+            results.append(names.get(i)).append(":\n")
+                    .append(assignment, start, end);
+            start = end;
+        }
+
+        resultsArea.setText(results.toString());
+    }
+
+    /** Uses the part before " - " as the person's name; a line without it is treated as a name. */
+    private String extractName(String profile) {
+        int separator = profile.indexOf(" - ");
+        return separator < 0 ? profile : profile.substring(0, separator).trim();
     }
 
     public static void main(String[] args) {
