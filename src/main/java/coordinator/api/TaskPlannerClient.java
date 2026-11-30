@@ -22,7 +22,7 @@ public final class TaskPlannerClient {
             those parts to the provided team members, using their strengths and aiming for a fair workload.
             Use only the provided team members. Preserve the assignment's requirements and constraints.
             Return a readable plan that names each person and the work assigned to them. Briefly state any
-            assumptions needed to make the plan.
+            assumptions needed to make the plan. Add brief deadlines for concrete deliverables.
             """;
 
     private final String apiKey;
