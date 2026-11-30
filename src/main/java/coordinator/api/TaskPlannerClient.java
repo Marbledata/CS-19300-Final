@@ -92,7 +92,7 @@ public final class TaskPlannerClient {
             }
             throw new IOException("Gemini API returned HTTP " + response.statusCode() + ": " + details);
         }
-
+        // these two check the response Gemini sends back, making sure its not empty
         JsonNode responseBody = objectMapper.readTree(response.body());
         if (responseBody == null) {
             throw new IOException("Gemini returned an empty response.");

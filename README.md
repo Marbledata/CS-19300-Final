@@ -6,6 +6,10 @@ A Java desktop application that helps student project managers organize team pro
 
 The goal is to help student teams manage assignments, deadlines, blockers, and workloads in one place. Unlike a basic task tracker, the application detects project risks and uses AI to explain those risks and recommend practical next actions. The project manager remains responsible for approving all recommendations.
 
+## Video Link
+
+https://youtu.be/caQwDoD9aTk
+
 ## MVP Scope
 
 Version 1.0 will allow users to:
