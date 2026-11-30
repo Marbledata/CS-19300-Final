@@ -11,12 +11,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-/** Sends assignment and team-member information to Gemini to produce a task breakdown. */
+// this is where the code that sends stuff to gemini and gets the responses back lives
 public final class TaskPlannerClient {
     private static final String API_KEY_ENV = "GEMINI_API_KEY";
     private static final String MODEL = "gemini-3.1-flash-lite";
     private static final URI ENDPOINT = URI.create(
             "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent");
+    // the prompt sent to gemini, along with the people, their specialties, and the task.
     private static final String SYSTEM_INSTRUCTION = """
             You are a group assignment planner. Divide the assignment into clear, actionable parts and assign
             those parts to the provided team members, using their strengths and aiming for a fair workload.
@@ -34,6 +35,7 @@ public final class TaskPlannerClient {
     }
 
     public TaskPlannerClient(String apiKey) {
+        // tells you to put in your API key if you didnt for some reason
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException(
                     "Enter a Gemini API key in the window or set the " + API_KEY_ENV + " environment variable.");
@@ -47,13 +49,14 @@ public final class TaskPlannerClient {
     }
 
     /**
-     * Requests a balanced task breakdown based on the provided team profiles and assignment.
+     * The code that actually sends stuff to Gemini
      *
      * @throws IOException if the request fails or Gemini returns an unusable response
      * @throws InterruptedException if the request is interrupted
      */
     public String splitAssignment(String memberProfiles, String assignment)
             throws IOException, InterruptedException {
+                // creates what is sent to gemini, grabs the people and their specialties, the system prompt, and the overall task.
         ObjectNode requestBody = objectMapper.createObjectNode();
         requestBody.putObject("systemInstruction")
                 .putArray("parts")
@@ -73,14 +76,14 @@ public final class TaskPlannerClient {
         userContent.putArray("parts")
                 .addObject()
                 .put("text", prompt);
-
+        // sends an HTTP post request to gemini, including the API key in the form of a Json
         HttpRequest request = HttpRequest.newBuilder(ENDPOINT)
                 .timeout(Duration.ofSeconds(120))
                 .header("Content-Type", "application/json")
                 .header("x-goog-api-key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(requestBody)))
                 .build();
-
+        // next three sections check for errors and send back error codes
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String details = response.body();
@@ -98,7 +101,7 @@ public final class TaskPlannerClient {
         if (!candidates.isArray() || candidates.isEmpty()) {
             throw new IOException("Gemini returned no response text. The request may have been blocked.");
         }
-
+        // extracts the response from gemini, and writes it to answer.
         StringBuilder answer = new StringBuilder();
         JsonNode parts = candidates.get(0).path("content").path("parts");
         if (parts.isArray()) {
